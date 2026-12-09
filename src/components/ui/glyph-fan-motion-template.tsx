@@ -7,6 +7,13 @@ import ContactGallerySection from "./contact-gallery-section"
 /* A1–A4 share the opening scroll track. B presents capability cards. */
 
 const EQUIPMENT_IMAGE = import.meta.env.BASE_URL + "portfolio-media/anhto.png"
+const NAV_LINKS = [
+  ["Trang chủ", "#gf-top"],
+  ["Slogan", "#gf-slogan"],
+  ["Dự án", "#gf-work"],
+  ["Năng lực", "#capabilities-title"],
+  ["Liên hệ", "#gf-contact"],
+]
 
 export type GlyphFanMotionTemplateProps = {
   /** Height of one screen. Every pinned scene is this tall. A definite length, never a percentage. */
@@ -34,11 +41,18 @@ const CARDS = [
   "huy-05.jpg",
   "bke-04.jpg",
 ]
+// Match the mobile fan's draw order: outer left, outer right, inner left, inner right.
+const MOBILE_HERO_PHOTOS = ["project-01.jpg", "huy-04.jpg", "project-02.jpg", "huy-02-final.JPEG"]
 
 /* pile (hero): x in card widths from the centre, y as a fraction of the screen (card centre), rotation */
 const PILE = [
   [-1.62, 0.94, -22], [-0.82, 0.88, -12], [0.0, 0.835, 6], [0.62, 0.905, 9],
   [1.9, 0.875, 18], [1.06, 0.875, 24], [0.3, 1.75, 0], [-0.3, 1.75, 0],
+]
+// The mobile hero starts with two outer and two inner cards. The rest enter when scrolling.
+const PILE_MOBILE = [
+  [-0.7, 0.84, -22], [0.7, 0.84, 22], [-0.24, 0.785, -8], [0.24, 0.785, 8],
+  [1, 1.35, 0], [-1, 1.35, 0], [0.5, 1.35, 0], [-0.5, 1.35, 0],
 ]
 /* scatter: x, y as fractions of the screen, rotation. Wide screens, then narrow. */
 const SCATTER_WIDE = [
@@ -93,6 +107,13 @@ export default function GlyphFanMotionTemplate({
 }: GlyphFanMotionTemplateProps) {
   const contact = email ? "mailto:" + email : "#gf-contact"
   const rootRef = React.useRef(null as HTMLDivElement | null)
+  const menuButton = React.useRef<HTMLButtonElement>(null)
+  const [menuOpen, setMenuOpen] = React.useState(false)
+
+  const closeMenu = () => {
+    menuButton.current?.focus({ preventScroll: true })
+    setMenuOpen(false)
+  }
 
   React.useEffect(() => {
     const root = rootRef.current
@@ -106,13 +127,16 @@ export default function GlyphFanMotionTemplate({
     const cards = qa(".gf-card")
     const navItems = qa(".gf-nav [data-n]")
     const nav = q(".gf-nav")
-    const navLinks = Array.from(nav.querySelectorAll("a"))
-    const h1 = q(".gf-h1")
+    const navLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>(".gf-links a, .gf-mobile-links a"))
+    const hero = q(".gf-hero")
     const h2 = q(".gf-h2wrap")
     const chip = q(".gf-chip")
     const panel = q(".gf-panel")
     const dev = q(".gf-dev")
     const skyText = q(".gf-skytext")
+    const contactSection = q("#gf-contact")
+    const capabilitiesAnchor = q("#capabilities-title")
+    const mobileLayout = window.matchMedia("(max-width: 760px)")
 
     /* ---- layout metrics */
     let W = 0, H = 0, cw = 0, ch = 0, nw = 240, narrow = false
@@ -151,7 +175,7 @@ export default function GlyphFanMotionTemplate({
       add(rg.getBoundingClientRect())
       const pad = 18
       T.l -= pad; T.r += pad; T.t -= pad; T.b += pad
-      const navB = q(".gf-nav").offsetHeight + 10
+      const navB = (mobileLayout.matches ? 56 : nav.offsetHeight) + 10
       const sc = 1 / 1.08, cwm = cw * 1.15 * sc, chm = ch * 1.15 * sc
       SC.forEach((p, i) => {
         let x = p[0] * W, y = p[1] * H
@@ -188,6 +212,8 @@ export default function GlyphFanMotionTemplate({
       return clamp(-r.top / span) * units
     }
     const UA = 6.2
+    const mobileEnd = 5.05
+    const mobileZoomEnd = 4.88
     let t0 = performance.now()
     let raf = 0, running = true, last = t0
     const frame = (now: number) => {
@@ -196,28 +222,35 @@ export default function GlyphFanMotionTemplate({
       const dt = Math.min(64, now - last)
       last = now
       const t = intro ? now - t0 : 1e9
-      const k = reduce || first ? 1 : 1 - Math.pow(1 - 0.13, dt / 16.7)
+      const mobile = mobileLayout.matches
+      const k = reduce || first ? 1 : 1 - Math.pow(mobile ? 0.72 : 0.87, dt / 16.7)
       first = false
-      const ta = prog(trackA, UA)
+      const ta = prog(trackA, mobile ? mobileEnd : UA)
       sA += (ta - sA) * k
       if (Math.abs(ta - sA) < 1e-4) sA = ta
       const u = sA
 
       /* intro: nav */
       navItems.forEach((n, i) => n.classList.toggle("gf-on", t > 350 + i * 80))
-      const scene = ta < 0.5 ? "#gf-top" : ta < 1.65 ? "#gf-slogan" : ta < 5.74 ? "#gf-work" : "#capabilities-title"
+      const pastProjects = mobile
+        ? ta >= mobileEnd && capabilitiesAnchor.getBoundingClientRect().top <= 57
+        : ta >= 5.74
+      const scene = pastProjects && contactSection.getBoundingClientRect().top <= 57 ? "#gf-contact"
+        : ta < 0.5 ? "#gf-top" : ta < 1.65 ? "#gf-slogan" : pastProjects ? "#capabilities-title" : "#gf-work"
       if (scene !== activeScene) {
         activeScene = scene
+        h2.classList.toggle("gf-project-scene", scene === "#gf-work")
         navLinks.forEach((link) => {
-          if (link.hash === scene && link !== navLinks[0]) link.setAttribute("aria-current", "location")
+          if (link.hash === scene) link.setAttribute("aria-current", "location")
           else link.removeAttribute("aria-current")
         })
       }
 
       /* hero headline lifts away */
       const out = Math.min(u, 0.9)
-      put(h1, "transform", "translate3d(0," + (-out * H * 0.95).toFixed(1) + "px,0)")
-      put(h1, "opacity", (1 - smooth(0.12, 0.36, u)).toFixed(3))
+      put(hero, "transform", "translate3d(0," + (-out * H * 0.95).toFixed(1) + "px,0)")
+      put(hero, "opacity", (1 - smooth(0.12, 0.36, u)).toFixed(3))
+      put(hero, "visibility", u < 0.36 ? "visible" : "hidden")
       h2.classList.toggle("gf-on", u > 0.5 && u < 6.0)
       put(h2, "visibility", u > 0.35 ? "visible" : "hidden")
 
@@ -231,12 +264,15 @@ export default function GlyphFanMotionTemplate({
       put(h2, "margin-top", (-rise).toFixed(1) + "px")
       const arcTop = Math.max(H * (narrow ? 0.6 : 0.57) + ch * 0.5, ctaBottom - H * (narrow ? 0.12 : 0.17) + 22 + ch * 0.575)
       const cwm = cw * 1.15, chm = ch * 1.15
+      const pile = mobile ? PILE_MOBILE : PILE
+      const pileWidth = mobile ? Math.min(W * 0.48, H * 0.26) : cw
+      const pileScale = pileWidth / cwm
       cards.forEach((el, i) => {
-        const st = PILE[i]
+        const st = pile[i]
         const it = intro ? easeBack((t - (520 + i * 75)) / 760) : 1
-        const px = W / 2 + st[0] * cw, py = st[1] * H + (1 - it) * H * 0.55, pr = st[2], ps = 1 / 1.15
+        const px = W / 2 + st[0] * pileWidth, py = st[1] * H + (1 - it) * H * 0.55, pr = st[2]
         const sc = scat[i]
-        let x = mix(px, sc[0], e1), y = mix(py, sc[1], e1), r = mix(pr, sc[2], e1), s = mix(ps, 1 / 1.08, e1)
+        let x = mix(px, sc[0], e1), y = mix(py, sc[1], e1), r = mix(pr, sc[2], e1), s = mix(pileScale, 1 / 1.08, e1)
         const slot = fanSlot(FAN_SLOT[i], off)
         const th = slot * dA
         const fx = W / 2 + R * Math.sin(th), fy = arcTop + R * (1 - Math.cos(th))
@@ -249,9 +285,10 @@ export default function GlyphFanMotionTemplate({
       })
       put(stageA, "--gf-photos-ready", "1")
       put(stageA, "--gf-last-photo-opacity", smooth(0.12, 0.55, u).toFixed(3))
+      if (mobile) put(stageA, "--gf-mobile-hero-photo-opacity", (1 - smooth(0.08, 0.46, u)).toFixed(3))
 
-      /* chip → full-screen sky panel (laid out at its real size each frame, never scaled up) */
-      const e3 = ease(smooth(3.45, 4.15, u))
+      /* chip → full-screen equipment panel */
+      const e3 = ease(smooth(3.45, mobile ? 3.86 : 4.15, u))
       if (e3 > 0.0005) {
         const sr = stageA.getBoundingClientRect()
         const cr = chip.getBoundingClientRect()
@@ -267,22 +304,32 @@ export default function GlyphFanMotionTemplate({
 
         /* Zoom into the center of the equipment before the capabilities panel takes over. */
         const aspect = 1774 / 887
-        const zoom = smooth(5.2, 6.17, u)
+        const zoom = mobile
+          ? (reduce ? 0 : smooth(4.42, mobileZoomEnd, u))
+          : smooth(5.2, 6.17, u)
         const dw0 = Math.min(PW * 0.82, PH * 0.62 * aspect)
-        const dw1 = Math.max(W, H * aspect) * 2.6
+        const dw1 = mobile ? W * 2.1 : Math.max(W, H * aspect) * 2.6
         const dw = dw0 * Math.pow(dw1 / dw0, zoom), dh = dw / aspect
         const sway = reduce ? 0 : Math.sin(now / 1400) * 3
         const ry = (mix(-14, 14, smooth(3.9, 5.2, u)) + sway) * (1 - zoom) * e3
         put(dev, "width", dw.toFixed(1) + "px")
         put(dev, "height", dh.toFixed(1) + "px")
         put(dev, "transform", "translate3d(" + ((PW - dw) / 2).toFixed(1) + "px," + ((PH - dh) / 2).toFixed(1) + "px,0) rotateY(" + ry.toFixed(2) + "deg)")
-        skyText.classList.toggle("gf-on", u > 4.15 && u < 5.3)
+        if (mobile) {
+          const labelOpacity = smooth(3.70, 3.90, u) * (1 - smooth(4.40, 4.58, u))
+          put(skyText, "--gf-label-opacity", labelOpacity.toFixed(3))
+          skyText.classList.toggle("gf-on", labelOpacity > 0)
+        } else {
+          skyText.classList.toggle("gf-on", u > 4.15 && u < 5.3)
+        }
       } else {
         put(panel, "opacity", "0")
         chip.classList.remove("gf-gone")
         skyText.classList.remove("gf-on")
       }
-      const reveal = smooth(5.74, 6.17, Math.max(u, ta - 0.025))
+      const reveal = mobile
+        ? smooth(mobileZoomEnd, mobileEnd, u)
+        : smooth(5.74, 6.17, Math.max(u, ta - 0.025))
       put(root, "--gf-capabilities-reveal", reveal.toFixed(3))
       put(root, "--gf-capabilities-visibility", reveal > 0 ? "visible" : "hidden")
 
@@ -292,7 +339,7 @@ export default function GlyphFanMotionTemplate({
       measure()
     }
     measure()
-    nav.addEventListener("click", onNavClick)
+    root.addEventListener("click", onNavClick)
     window.addEventListener("hashchange", snapScroll)
     const initialAnchor = document.getElementById(window.location.hash.slice(1))
     if (window.scrollY === 0 && initialAnchor && root.contains(initialAnchor)) {
@@ -313,7 +360,7 @@ export default function GlyphFanMotionTemplate({
     if (fonts && fonts.ready) fonts.ready.then(onResize)
     return () => {
       cancelAnimationFrame(raf)
-      nav.removeEventListener("click", onNavClick)
+      root.removeEventListener("click", onNavClick)
       window.removeEventListener("hashchange", snapScroll)
       ro.disconnect()
       io.disconnect()
@@ -327,6 +374,37 @@ export default function GlyphFanMotionTemplate({
     <div ref={rootRef} className={"gf-root " + className} style={{ ["--gf-h" as string]: height, ...style } as React.CSSProperties}>
       <style>{CSS}</style>
 
+      <nav
+        className="gf-mobile-nav"
+        aria-label="Điều hướng chính"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false)
+        }}
+        onKeyDown={(event) => {
+          if (menuOpen && event.key === "Escape") closeMenu()
+        }}
+      >
+        <a className="gf-logo" href="#gf-top" aria-label="Trang chủ" onClick={() => setMenuOpen(false)}>
+          <span>H</span><i />
+        </a>
+        <button
+          ref={menuButton}
+          type="button"
+          className="gf-menu-button"
+          aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
+          aria-controls="gf-mobile-links"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <span aria-hidden="true" />
+        </button>
+        <div id="gf-mobile-links" className="gf-mobile-links" hidden={!menuOpen}>
+          {NAV_LINKS.map(([label, href]) => (
+            <a key={href} href={href} onClick={closeMenu}>{label}</a>
+          ))}
+        </div>
+      </nav>
+
       {/* A1–A4 — Mở đầu, ảnh tản ra, quạt ảnh và thiết bị */}
       <section className="gf-trackA" id="gf-top">
         <span id="gf-slogan" className="gf-scene-anchor" aria-hidden="true" />
@@ -338,13 +416,7 @@ export default function GlyphFanMotionTemplate({
               <i />
             </a>
             <div className="gf-links">
-              {[
-                ["Trang chủ", "#gf-top"],
-                ["Slogan", "#gf-slogan"],
-                ["Dự án", "#gf-work"],
-                ["Năng lực", "#capabilities-title"],
-                ["Liên hệ", "#gf-contact"],
-              ].map(([l, href], i) => (
+              {NAV_LINKS.map(([l, href], i) => (
                 <a key={l} data-n={i + 1} href={href} aria-current={i === 0 ? "location" : undefined}>
                   {l}
                 </a>
@@ -356,37 +428,52 @@ export default function GlyphFanMotionTemplate({
           </nav>
 
           {/* A1 — Tiêu đề mở đầu */}
-          <h1 className="gf-h1" aria-label={headline}>
-            <span className="gf-h1row">{headline}</span>
-          </h1>
+          <div className="gf-hero">
+            <h1 className="gf-h1">{headline}</h1>
+            <a className="gf-scroll-link" href="#gf-slogan">
+              <span>Cuộn xuống</span><span className="gf-scroll-arrow" aria-hidden="true">↓</span>
+            </a>
+          </div>
 
-          {/* A1–A3 — Cùng một bộ ảnh qua ba cảnh */}
+          {/* A1–A3 — Ảnh theo cảnh, với ảnh riêng cho Trang chủ mobile */}
           {CARDS.map((file, index) => (
             <figure key={file} className="gf-card">
               <img src={import.meta.env.BASE_URL + "portfolio-media/" + file} alt={`Ảnh dự án ${index + 1} của Huy`} width={600} height={800} draggable={false} />
+              {MOBILE_HERO_PHOTOS[index] && (
+                <picture className="gf-mobile-hero-photo" aria-hidden="true">
+                  <source media="(max-width: 760px)" srcSet={import.meta.env.BASE_URL + "portfolio-media/" + MOBILE_HERO_PHOTOS[index]} />
+                  <img src={import.meta.env.BASE_URL + "portfolio-media/" + file} alt="" width={600} height={800} draggable={false} />
+                </picture>
+              )}
             </figure>
           ))}
 
-          {/* A2 — Tiêu đề phụ, mô tả và nút dẫn tới cảnh B */}
+          {/* A2–A3 — Slogan và giới thiệu dự án */}
           <div className="gf-h2wrap">
-            <h2 className="gf-h2">
-              <span className="gf-l">
-                <span style={D(0)}>vững</span> <span style={D(1)}>chuyên môn</span>{" "}
-                <span className="gf-chip" style={D(2)} aria-hidden="true">
-                  <span className="gf-sky" />
-                  <img src={EQUIPMENT_IMAGE} alt="" width={1774} height={887} />
-                </span>{" "}
-                <span style={D(3)}>kỹ thuật</span> <span style={D(4)}>điện</span>
-              </span>
-              <span className="gf-l">
-                <span style={D(5)}>vẹn</span> <span style={D(6)}>chữ tâm</span> <span style={D(7)}>làm dự án</span>
-              </span>
-            </h2>
-            <blockquote className="gf-sub" style={D(8)}>
-              <span>“Lắp ẩu, thiết bị kém - rẻ trước mắt</span>
-              <span>Chuẩn kỹ thuật, thiết bị uy tín - tiết kiệm lâu dài”</span>
-            </blockquote>
-            <span className="gf-cta" style={D(9)} />
+            <div className="gf-slogan-copy">
+              <h2 className="gf-h2">
+                <span className="gf-l">
+                  <span style={D(0)}>vững</span> <span style={D(1)}>chuyên môn</span>{" "}
+                  <span className="gf-chip" style={D(2)} aria-hidden="true">
+                    <span className="gf-sky" />
+                    <img src={EQUIPMENT_IMAGE} alt="" width={1774} height={887} />
+                  </span>{" "}
+                  <span style={D(3)}>kỹ thuật điện</span>
+                </span>
+                <span className="gf-l">
+                  <span style={D(5)}>vẹn</span> <span style={D(6)}>chữ tâm</span> <span style={D(7)}>làm dự án</span>
+                </span>
+              </h2>
+              <blockquote className="gf-sub" style={D(8)}>
+                <span>“Lắp ẩu, thiết bị kém - rẻ trước mắt</span>
+                <span>Chuẩn kỹ thuật, thiết bị uy tín - tiết kiệm lâu dài”</span>
+              </blockquote>
+              <span className="gf-cta" style={D(9)} />
+            </div>
+            <div className="gf-project-copy">
+              <h2 className="gf-h2">kinh nghiệm dự án quy mô dân dụng/ công nghiệp</h2>
+              <p className="gf-sub" style={D(0)}>Điện mặt trời | Pin lưu trữ</p>
+            </div>
           </div>
 
           {/* A4 — Thiết bị phóng to và hai dòng chữ */}
@@ -446,12 +533,20 @@ const CSS =
   ".gf-links a[aria-current]{color:var(--color-foreground);font-weight:600}" +
   ".gf-pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:8px;background:var(--color-foreground);color:var(--color-background) !important;font-size:12.5px;font-weight:600;white-space:nowrap}" +
   ".gf-pill b{font-weight:600;transition:transform .25s}" +
-  ".gf-h1{position:absolute;z-index:20;left:0;right:0;top:calc(var(--gf-h) * .44);padding-inline:var(--gut);text-align:center;text-wrap:balance;font-size:clamp(28px,4.2vw,72px);font-weight:500;letter-spacing:-.035em;line-height:1.1;will-change:transform}" +
-  ".gf-h1row{display:inline-block;margin-top:-.55em}" +
+  ".gf-mobile-nav{display:none}" +
+  ".gf-hero{position:absolute;z-index:20;inset-inline:0;top:calc(var(--gf-h) * .42);padding-inline:var(--gut);text-align:center;will-change:transform}" +
+  ".gf-hero .gf-h1{text-wrap:balance;font-size:clamp(28px,4.2vw,72px);font-weight:500;letter-spacing:-.035em;line-height:1.1}" +
+  ".gf-hero .gf-scroll-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:12px;padding:0 14px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-background);font-size:14px;font-weight:600}" +
+  ".gf-scroll-link:hover{background:#f5f5f5}.gf-scroll-arrow{font-size:18px;line-height:1}" +
   ".gf-card{position:absolute;z-index:10;left:0;top:0;width:var(--gf-cw,240px);aspect-ratio:3/4;border-radius:calc(var(--gf-cw,240px) * .06);overflow:hidden;background:#ddd;box-shadow:0 1px 1px rgba(0,0,0,.08),0 18px 36px -14px rgba(0,0,0,.35);opacity:var(--gf-photos-ready,0);will-change:transform;backface-visibility:hidden}" +
   ".gf-card:last-of-type{opacity:var(--gf-last-photo-opacity,0)}" +
   ".gf-card img{width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none}" +
+  ".gf-mobile-hero-photo{display:none}" +
   ".gf-h2wrap{position:absolute;z-index:30;left:50%;top:calc(var(--gf-h) * .47);transform:translate(-50%,-50%);width:min(92%,900px);text-align:center;pointer-events:none}" +
+  ".gf-project-copy{position:absolute;inset:0;display:grid;align-content:center;visibility:hidden}" +
+  ".gf-project-copy .gf-h2{font-weight:600;text-wrap:balance}" +
+  ".gf-project-scene .gf-slogan-copy{visibility:hidden}" +
+  ".gf-project-scene .gf-project-copy{visibility:inherit}" +
   ".gf-h2wrap a{pointer-events:auto}" +
   ".gf-h2{font-size:clamp(24px,3.7vw,64px);font-weight:500;letter-spacing:-.03em;line-height:1.08}" +
   ".gf-l{display:block}" +
@@ -495,6 +590,32 @@ const CSS =
   ".gf-note figcaption small{display:block;font-size:.85em;opacity:.65}" +
   ".gf-av{display:grid;place-items:center;width:2.4em;height:2.4em;border-radius:50%;background:#161616;color:#fff;font-weight:700;font-size:.85em}" +
   /* narrow screens */
-  "@media (max-width:760px){.gf-links{display:none}.gf-nav{height:56px}}" +
+  "@media (max-width:760px){" +
+    ".gf-trackA{height:calc(var(--gf-h) * 2.64)}" +
+    "#gf-slogan.gf-scene-anchor{top:calc(var(--gf-h) * .34)}" +
+    "#gf-work.gf-scene-anchor{top:calc(var(--gf-h) * .68)}" +
+    ".gf-nav{display:none}" +
+    ".gf-mobile-nav{position:fixed;z-index:70;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;height:56px;padding-inline:var(--gut);background:var(--color-background);border-bottom:1px solid var(--color-border)}" +
+    ".gf-menu-button{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;cursor:pointer}" +
+    ".gf-menu-button span,.gf-menu-button span::before,.gf-menu-button span::after{display:block;width:20px;height:2px;border-radius:1px;background:currentColor}" +
+    ".gf-menu-button span{position:relative}.gf-menu-button span::before,.gf-menu-button span::after{content:'';position:absolute;left:0}" +
+    ".gf-menu-button span::before{top:-6px}.gf-menu-button span::after{top:6px}" +
+    ".gf-menu-button[aria-expanded=true] span{background:transparent}" +
+    ".gf-menu-button[aria-expanded=true] span::before{top:0;transform:rotate(45deg)}.gf-menu-button[aria-expanded=true] span::after{top:0;transform:rotate(-45deg)}" +
+    ".gf-mobile-links{position:absolute;top:calc(100% + 4px);right:var(--gut);width:min(210px,calc(100% - 2 * var(--gut)));padding:4px;background:var(--color-background);border:1px solid var(--color-border);border-radius:12px;box-shadow:0 12px 28px #0002}" +
+    ".gf-mobile-links a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:8px;font-size:15px}" +
+    ".gf-mobile-links a:is([aria-current],:hover,:focus-visible){background:#f3f3f3}.gf-mobile-links a[aria-current]{font-weight:700}" +
+    ".gf-hero{top:calc(var(--gf-h) * .34)}" +
+    ".gf-mobile-hero-photo{display:block;position:absolute;inset:0;opacity:var(--gf-mobile-hero-photo-opacity,1)}" +
+    ".gf-slogan-copy .gf-h2{font-size:clamp(14px,5.3vw,26px)}" +
+    ".gf-slogan-copy .gf-l:first-child{white-space:nowrap}" +
+    ".gf-slogan-copy .gf-sub{font-size:clamp(10px,3.45vw,16px);white-space:nowrap}" +
+    ".gf-panel .gf-sky::after{content:'';position:absolute;inset:0;background:linear-gradient(#102b5a70,transparent 38%,transparent 62%,#102b5a88)}" +
+    ".gf-skytext{visibility:hidden;opacity:var(--gf-label-opacity,0);font-size:clamp(18px,5.5vw,28px);font-weight:600}" +
+    ".gf-skytext.gf-on{visibility:visible}" +
+    ".gf-skytext.gf-on span{color:#fff;transition:none}" +
+    ".gf-st1{top:calc(56px + 5%)}.gf-st2{bottom:12%}" +
+    ".gf-root :is(#gf-bke-solar,#gf-contact){scroll-margin-top:56px}" +
+  "}" +
   "@media (hover:hover) and (pointer:fine){.gf-links a:hover{color:var(--color-foreground)}.gf-pill:hover b{transform:translateX(3px)}}" +
   "@media (prefers-reduced-motion:reduce){.gf-root *{transition:none !important}}"
