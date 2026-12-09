@@ -29,9 +29,9 @@ export default function BkeProfileSection() {
     <section id="gf-bke-solar" aria-labelledby="bke-title" className="grid min-h-svh place-items-center bg-white px-5 py-10 text-slate-950 sm:px-10">
       <div className="w-full max-w-5xl">
         <header className="text-center">
-          <h3 id="bke-title" className="flex flex-wrap items-center justify-center gap-x-3 text-[clamp(1.8rem,4.5vw,3.5rem)] leading-tight font-semibold tracking-tight text-balance">
+          <h3 id="bke-title" className="flex items-center justify-center gap-x-2 text-[clamp(1rem,5.4vw,1.8rem)] leading-tight font-semibold tracking-tight whitespace-nowrap sm:gap-x-3 sm:text-[clamp(1.8rem,4.5vw,3.5rem)]">
             <span>đội ngũ &amp; tiềm lực BKE Solar</span>
-            <img className="size-[1.05em] object-contain" src={import.meta.env.BASE_URL + "bke-logo.png"} alt="Logo BKE" />
+            <img className="size-[1.05em] shrink-0 object-contain" src={import.meta.env.BASE_URL + "bke-logo.png"} alt="Logo BKE" />
           </h3>
           <p className="mt-2 text-[clamp(1rem,2.4vw,1.65rem)] leading-snug font-medium text-blue-800">
             để khách hàng yên tâm gửi trọn niềm tin
