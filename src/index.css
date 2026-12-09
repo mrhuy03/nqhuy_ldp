@@ -38,9 +38,28 @@ body {
   left: 0;
 }
 
-@media (max-width: 639px) {
+.gf-capabilities-compact {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .gf-capabilities {
+    margin-top: calc(-.74 * var(--gf-h));
+  }
+
   .gf-capabilities-anchor {
-    top: calc(var(--capabilities-lead) + (100% - 100svh - var(--capabilities-lead)) * 0.38);
+    top: 0;
+    scroll-margin-top: 56px;
+  }
+
+  .gf-capabilities-deal {
+    display: none;
+  }
+
+  .gf-capabilities-compact {
+    display: block;
+    opacity: var(--gf-capabilities-reveal, 0);
+    visibility: var(--gf-capabilities-visibility, hidden);
   }
 }
 
