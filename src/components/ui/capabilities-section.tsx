@@ -9,7 +9,7 @@ const HEADING = ["Huy đem năng lực + chân thành", "tới phục vụ quý 
 
 const ITEMS = [
   { title: "Nền tảng",     lines: ["Kỹ sư xuất sắc Bách khoa Hà Nội", "6 học bổng & công bố khoa học"] },
-  { title: "Kinh nghiệm", lines: ["3+ năm kinh nghiệm Điện mặt trời | Điện gió | Pin lưu trữ", "Tư vấn thiết kế, quản lý dự án"] },
+  { title: "Kinh nghiệm", lines: ["3+ năm KN Điện mặt trời, điện gió, pin lưu trữ", "Tư vấn thiết kế, quản lý dự án"] },
   { title: "Tư duy", lines: ["Đảm bảo kinh tế - kỹ thuật", "Trải nghiệm khách hàng liền mạch"] },
   { title: "Đồng hành", lines: ["BKE Solar là đơn vị phân phối và bảo hành chính hãng Sungrow & Hoymiles"] },
 ];
