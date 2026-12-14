@@ -107,7 +107,7 @@ export default function MobileLanding({ headline, playIntro }: { headline: strin
       <main>
         <section id="gf-top" tabIndex={-1} aria-labelledby="gf-mobile-headline" className="gf-mobile-section gf-mobile-first-screen">
           <h1 id="gf-mobile-headline">{headline}</h1>
-          <NextSection href="#gf-slogan">Cam kết</NextSection>
+          <NextSection href="#gf-slogan">Cuộn xuống</NextSection>
           <div className={playIntro ? "gf-mobile-photo-grid gf-mobile-intro-art" : "gf-mobile-photo-grid"} aria-hidden="true">
             {introPhotos.map((file) => (
               <img key={file} src={mobileImage(file)} alt="" width={200} height={150} decoding="async" />
